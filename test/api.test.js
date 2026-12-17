@@ -180,3 +180,15 @@ test("logout invalidates the token and can be repeated", async () => {
   }
   assert.equal((await api("/accounts", { token: eve.token })).status, 401)
 })
+
+test("the docs page loads and documents every endpoint", async () => {
+  const root = base.replace("/api", "")
+  const page = await fetch(`${root}/docs/`)
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /swagger-ui/)
+
+  const { paths } = require("../src/docs/openapi")
+  const documented = Object.entries(paths)
+    .flatMap(([path, methods]) => Object.keys(methods).map((m) => `${m} ${path}`))
+  assert.equal(documented.length, 8)
+})

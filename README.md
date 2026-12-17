@@ -4,6 +4,8 @@ A production-style banking backend built with **Node.js**, **Express**, and **Mo
 
 🔗 **Live Demo:** [https://backend-ledger-7e5z.onrender.com](https://backend-ledger-7e5z.onrender.com)
 
+📖 **Try the API in your browser:** [API docs](https://backend-ledger-7e5z.onrender.com/docs)
+
 ---
 
 ## ✨ Features
@@ -32,6 +34,7 @@ A production-style banking backend built with **Node.js**, **Express**, and **Mo
 │   ├── app.js
 │   ├── config/       # DB connection
 │   ├── controllers/  # Request handling
+│   ├── docs/         # OpenAPI spec for /docs
 │   ├── middleware/   # Auth and error handling
 │   ├── models/       # User, Account, Transaction, Ledger, Blacklist
 │   ├── routes/
