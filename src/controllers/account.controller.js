@@ -1,4 +1,6 @@
 const accountModel = require("../models/account.model")
+const { isObjectId } = require("../utils/validate")
+
 async function createAccountController(req,res){
   const user =req.user;
   const account = await accountModel.create({
@@ -19,6 +21,11 @@ async function getUserAccountsController(req,res){
 
 async function getAccountBalanceController(req,res){
   const { accountId }= req.params;
+  if(!isObjectId(accountId)){
+    return res.status(400).json({
+      message:"Invalid account id"
+    })
+  }
   const account= await accountModel.findOne({
     _id:accountId,
     user:req.user._id
@@ -42,4 +49,4 @@ module.exports = {
   createAccountController,
   getUserAccountsController,
   getAccountBalanceController
-}
+}

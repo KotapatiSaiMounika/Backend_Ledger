@@ -20,13 +20,19 @@ const accountSchema = new mongoose.Schema({
     required: [true, "Currency is required"],   
     default:"INR"
   },
+  // Bumped on every transfer so that concurrent transfers conflict
+  lockVersion:{
+    type: Number,
+    default: 0,
+    select: false
+  },
   }, {
     timestamps: true
   })
 
   accountSchema.index({user:1 ,status:1})
 
-  accountSchema.methods.getBalance = async function () {
+  accountSchema.methods.getBalance = async function (session = null) {
     const balanceData = await ledgerModel.aggregate([
       {$match : { account : this._id}},
       {
@@ -61,17 +67,18 @@ const accountSchema = new mongoose.Schema({
             balance:{$subtract:[ "$totalCredit", "$totalDebit"]}
           }
       }
-    ]);
+    ]).session(session);
 
     if(balanceData.length===0){
       return 0
     }
 
-    return balanceData[0].balance
+    // Decimals are stored as floating point (0.1 + 0.2 != 0.3), so round to paise
+    return Math.round(balanceData[0].balance * 100) / 100
   };
 
 
 
 
   const accountModel = mongoose.model("account", accountSchema)
-  module.exports = accountModel
+  module.exports = accountModel

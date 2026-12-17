@@ -21,7 +21,7 @@ const transactionSchema = new mongoose.Schema({
   amount:{
     type:Number,
     required:[true, "Transaction must have an amount"],
-    min:[0, "Transaction amount must be greater than 0"],
+    min:[0.01, "Transaction amount must be greater than 0"],
   },
   idempotencyKey:{
     type:String,
@@ -34,4 +34,4 @@ const transactionSchema = new mongoose.Schema({
 })
 
 const transactionModel = mongoose.model("transaction", transactionSchema)
-module.exports = transactionModel
+module.exports = transactionModel

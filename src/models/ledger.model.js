@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const { trace } = require('../routes/auth.routes');
 
 const ledgerSchema = new mongoose.Schema({
   account:{
@@ -38,6 +37,10 @@ function preventLedgerModification(){
   throw new Error("Ledger entries cannot be modified or deleted");
 }
 
+// Editing a loaded entry and calling .save() must be blocked too
+ledgerSchema.pre('save', function () {
+  if (!this.isNew) preventLedgerModification();
+});
 ledgerSchema.pre('findOneAndUpdate', preventLedgerModification);
 ledgerSchema.pre('updateOne', preventLedgerModification);
 ledgerSchema.pre('deleteOne', preventLedgerModification);
@@ -52,4 +55,4 @@ ledgerSchema.pre('replaceOne', preventLedgerModification);
 
 
 const ledgerModel = mongoose.model("ledger", ledgerSchema);
-module.exports = ledgerModel;
+module.exports = ledgerModel;
