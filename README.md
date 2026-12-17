@@ -11,7 +11,8 @@ A production-style banking backend built with **Node.js**, **Express**, and **Mo
 - JWT-based authentication with HTTP-only cookies
 - Email notifications via Nodemailer (registration + transactions)
 - Ledger-based balance — computed via MongoDB aggregation, never stored
-- Idempotency validation to prevent duplicate transactions
+- Idempotency keys, so a retried request never pays twice
+- Atomic MongoDB transactions, safe against concurrent double spending
 - Account status checks before every transaction
 - Token blacklisting for secure logout
 
@@ -26,59 +27,79 @@ A production-style banking backend built with **Node.js**, **Express**, and **Mo
 ## 📁 Project Structure
 
 ```
-├── config/         # DB connection
-├── controllers/    # Auth, account, transaction logic
-├── middlewares/    # JWT auth middleware
-├── models/         # User, Account, Transaction, Ledger, Blacklist
-├── routes/         # Auth, account, transaction routes
-├── utils/          # Email utility
-└── server.js
+├── server.js
+├── src/
+│   ├── app.js
+│   ├── config/       # DB connection
+│   ├── controllers/  # Request handling
+│   ├── middleware/   # Auth and error handling
+│   ├── models/       # User, Account, Transaction, Ledger, Blacklist
+│   ├── routes/
+│   ├── services/     # Money transfer logic, email
+│   └── utils/        # Validation, tokens
+└── test/
 ```
 
 ---
 
 ## 🚀 Getting Started
 
+Requires Node.js 20.19+ and MongoDB running as a replica set (MongoDB Atlas already is one).
+
 ```bash
 git clone https://github.com/your-username/bank-transaction-system.git
 cd bank-transaction-system
 npm install
+cp .env.example .env   # then fill in the values
+npm run dev
 ```
 
-Create a `.env` file:
+In production set `NODE_ENV=production`, so the auth cookie is only sent over HTTPS.
 
-```env
-PORT=3000
-MONGO_URI=your_mongodb_atlas_uri
-JWT_SECRET=your_jwt_secret
-JWT_EXPIRES_IN=7d
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASS=your_gmail_app_password
-```
+Run the tests (the first run downloads a temporary MongoDB server):
 
 ```bash
-npm run dev
+npm test
+```
+
+### Creating the system user
+
+Initial funds can only be added by a system user. The flag cannot be set through the API:
+
+1. Register a normal user and create an account for it.
+2. In MongoDB (Atlas or `mongosh`) set the flag:
+
+```js
+db.users.updateOne({ email: "system@example.com" }, { $set: { systemUser: true } })
 ```
 
 ---
 
 ## 📬 API Endpoints
 
-| Method | Endpoint | Description | Auth |
-|--------|----------|-------------|------|
-| POST | `/api/auth/register` | Register user | No |
-| POST | `/api/auth/login` | Login, receive JWT cookie | No |
-| POST | `/api/auth/logout` | Blacklist token | Yes |
-| POST | `/api/account/create` | Create bank account | Yes |
-| POST | `/api/transaction/transfer` | Initiate transfer | Yes |
-| GET | `/api/transaction/balance` | Fetch balance from ledger | Yes |
+Auth is a `token` cookie or an `Authorization: Bearer <token>` header.
+
+| Method | Endpoint | Body | Auth |
+|--------|----------|------|------|
+| POST | `/api/auth/register` | `name`, `email`, `password` | No |
+| POST | `/api/auth/login` | `email`, `password` | No |
+| POST | `/api/auth/logout` | | Token |
+| POST | `/api/accounts` | | Token |
+| GET | `/api/accounts` | | Token |
+| GET | `/api/accounts/balance/:accountId` | | Token (owner) |
+| POST | `/api/transactions` | `fromAccount`, `toAccount`, `amount`, `idempotencyKey` | Token (owner of `fromAccount`) |
+| POST | `/api/transactions/system/initial-funds` | `toAccount`, `amount`, `idempotencyKey` | System user |
+
+`amount` is a JSON number with at most 2 decimal places.
 
 ---
 
 ## 💡 Key Design Decisions
 
-**Ledger-based balance** — Balance is always derived from aggregating ledger entries, never stored as a field. This ensures consistency and auditability, mirroring real banking systems.
+**Ledger-based balance**: the balance is always computed from ledger entries, never stored.
 
-**Idempotency keys** — Every transaction requires a unique key. Re-sending the same request returns the original result without creating a duplicate.
+**Atomic transfers**: the transaction and both ledger entries are written in one MongoDB transaction. Each transfer also writes to both accounts, so two transfers on the same account cannot run on the same old balance.
 
-**JWT blacklisting** — Logout invalidates the token by storing it in a Blacklist collection, checked on every protected request.
+**Idempotency keys**: repeating a request returns the original transaction. Reusing a key with different details returns `409`. A failed transfer writes nothing, so it can be retried with the same key.
+
+**JWT blacklisting**: logout stores the token until it would have expired anyway.
