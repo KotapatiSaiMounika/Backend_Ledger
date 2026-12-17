@@ -1,7 +1,6 @@
 const express=require("express")
 const router=express.Router()
 const authController = require("../controllers/auth.controller")
-const tokenBlockListModel = require("../models/blacklist.model")
 
 
 // @route POST /api/auth/register
@@ -16,4 +15,4 @@ router.post("/logout", authController.userLogoutController)
 
 
 
-module.exports=router
+module.exports=router

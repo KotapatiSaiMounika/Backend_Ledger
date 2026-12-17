@@ -1,25 +1,22 @@
 const mongoose = require('mongoose')
 
-
 const tokenBlacklistSchema = new mongoose.Schema({
   token:{
     type:String,
     required:[true,"Token is required to blacklist"],
-    unique:[true, "Token is already blacklisted"]
+    unique:true
   },
-  blacklistedAt:{
+  // Same moment the JWT itself expires
+  expiresAt:{
     type: Date,
-    default: Date.now,
+    required: true,
     immutable: true
   }
 }, {
   timestamps:true
 })
 
-tokenBlacklistSchema.index({ createdAt:1 },{
-  expireAfterSeconds: 60*60*24*3 //3 days
-});
+// MongoDB deletes the entry once expiresAt has passed
+tokenBlacklistSchema.index({ expiresAt:1 }, { expireAfterSeconds: 0 });
 
-const tokenBlackListModel= mongoose.model("tokenBlacklist", tokenBlacklistSchema);
-
-module.exports = tokenBlackListModel;
+module.exports = mongoose.model("tokenBlacklist", tokenBlacklistSchema);

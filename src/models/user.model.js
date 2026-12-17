@@ -1,5 +1,6 @@
 const mongoose = require("mongoose")
 const bcrypt = require("bcryptjs")
+const { EMAIL_REGEX } = require("../utils/validate")
 
 const userSchema = mongoose.Schema({
   email:{
@@ -7,7 +8,7 @@ const userSchema = mongoose.Schema({
     required:[true, "Email is required for creating a user"],
     trim:true,
     lowercase:true,
-    match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, "Please fill a valid email address"],
+    match: [EMAIL_REGEX, "Please fill a valid email address"],
     unique:[true, "Email already exists"]
   },
   name:{
@@ -31,8 +32,7 @@ const userSchema = mongoose.Schema({
   })
 
 
-userSchema.pre("save", async function(next){
- 
+userSchema.pre("save", async function(){
   //if the password is not modified then we will not hash it again
   if(!this.isModified("password")){
     return;
@@ -50,4 +50,4 @@ userSchema.methods.comparePassword = async function(password){
 
 const userModel = mongoose.model("User", userSchema)
 
-module.exports = userModel
+module.exports = userModel

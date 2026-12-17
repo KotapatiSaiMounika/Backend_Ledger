@@ -1,76 +1,42 @@
 const userModel = require("../models/user.model")
 const jwt = require("jsonwebtoken")
-const tokenBlockListModel = require("../models/blacklist.model")
+const tokenBlackListModel = require("../models/blacklist.model")
+const { getToken } = require("../utils/token")
 
-async function authMiddleware(req, res, next){
-  const token = req.cookies.token || req.headers.authorization?.split(" ")[1]
-  if(!token){
-    return res.status(401).json({
-      message:"Unauthorized access, token is missing"
-    })
-
-  }
-  const isBlackListed= await tokenBlockListModel.findOne({token})
-
-  if(isBlackListed){
-    return res.status(401).json({
-      message:"Unauthorized access, token is invalid"
-    })
-  }
-
-  try{
-    const decoded = jwt.verify(token, process.env.JWT_SECRET)
-    const user = await userModel.findById(decoded.userId)
-    if(!user){
-      return res.status(401).json({
-        message:"Unauthorized access, user not found"
-      })
+// Builds both middlewares, so the token checks exist in only one place
+function requireAuth({ systemOnly = false } = {}) {
+  return async function (req, res, next) {
+    const token = getToken(req)
+    if (!token) {
+      return res.status(401).json({ message: "Unauthorized access, token is missing" })
     }
+
+    let decoded
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET)
+    } catch {
+      return res.status(401).json({ message: "Unauthorized access, invalid token" })
+    }
+
+    // Database errors are not auth errors: they fall through to the error handler
+    if (await tokenBlackListModel.exists({ token })) {
+      return res.status(401).json({ message: "Unauthorized access, token is invalid" })
+    }
+
+    const user = await userModel.findById(decoded.userId).select("+systemUser")
+    if (!user) {
+      return res.status(401).json({ message: "Unauthorized access, user not found" })
+    }
+    if (systemOnly && !user.systemUser) {
+      return res.status(403).json({ message: "Forbidden access, not a system user" })
+    }
+
     req.user = user
     return next()
-
-  }catch(err){
-    return res.status(401).json({
-      message:"Unauthorized access, invalid token"
-    })
-  }
-}
-
-async function authSystemUserMiddleware(req,res,next){
-  const token=req.cookies.token || req.headers.authorization?.split(" ")[ 1 ]
-  if(!token){
-    return res.status(401).json({
-      message:"Unauthorized access, token is missing"
-    })
-  }
-
-  const isBlackListed= await tokenBlockListModel.findOne({token})
-
-  if(isBlackListed){
-    return res.status(401).json({
-      message:"Unauthorized access, token is invalid"
-    })
-  }
-
-  try{
-    const decoded = jwt.verify(token,process.env.JWT_SECRET)
-    const user = await userModel.findById(decoded.userId).select("+systemUser")
-    if(!user.systemUser){
-      return res.status(403).json({
-        message:"Forbidden access, not a system user"
-      })
-    }
-    req.user=user
-    return next()
-  }
-  catch(err){
-    return res.status(401).json({
-      message:"Unauthorized access, token is invalid"
-    })
   }
 }
 
 module.exports = {
-  authMiddleware,
-  authSystemUserMiddleware
+  authMiddleware: requireAuth(),
+  authSystemUserMiddleware: requireAuth({ systemOnly: true })
 }
